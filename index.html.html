@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAPEX - Secure Payment</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: white;
+    border-radius: 24px;
+    width: 100%;
+    max-width: 420px;
+    overflow: hidden;
+    box-shadow: 0 12px 50px rgba(0,0,0,0.15);
+  }
+  .header {
+    background: linear-gradient(135deg, #0070BA 0%, #005a94 100%);
+    padding: 24px 20px;
+    text-align: center;
+    color: white;
+  }
+  .header .brand {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    opacity: 0.8;
+    margin-bottom: 4px;
+  }
+  .header .title {
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .header .subtitle {
+    font-size: 12px;
+    opacity: 0.75;
+    margin-top: 4px;
+  }
+  .body { padding: 24px 20px; }
+
+  .receipt {
+    background: #f9f9f9;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+    font-size: 13px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row .label { color: #999; font-weight: 600; }
+  .row .value { color: #222; font-weight: 700; }
+  .row .amount { font-size: 18px; color: #0070BA; font-weight: 800; }
+
+  .qr-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0;
+    border-top: 1px solid #eee;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 16px;
+  }
+  .qr-label {
+    font-size: 11px;
+    color: #999;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  #qrcode {
+    border: 4px solid white;
+    border-radius: 8px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  #qrcode canvas, #qrcode img { display: block; border-radius: 4px; }
+
+  .instructions {
+    background: #f0f7ff;
+    border: 1px solid #dce8ff;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #0070BA;
+  }
+  .instructions strong { color: #005a94; }
+
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-confirm {
+    background: #00a651;
+    color: white;
+    margin-bottom: 10px;
+  }
+  .btn-confirm:hover { background: #008a44; }
+  .btn-confirm:active { transform: scale(0.97); }
+  .btn-back {
+    background: #f0f0f0;
+    color: #333;
+  }
+  .btn-back:hover { background: #e0e0e0; }
+
+  .error-box {
+    background: #fee;
+    border: 1px solid #fcc;
+    color: #c33;
+    padding: 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+  }
+  .error-box .icon { font-size: 24px; margin-bottom: 8px; }
+  .error-box strong { color: #a00; }
+
+  .loading {
+    text-align: center;
+    padding: 40px 20px;
+    color: #999;
+  }
+  .spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid #ddd;
+    border-top-color: #0070BA;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 10px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .success-screen {
+    display: none;
+    text-align: center;
+    padding: 40px 24px;
+  }
+  .success-icon { font-size: 56px; margin-bottom: 12px; }
+  .success-title { font-size: 18px; font-weight: 800; color: #00a651; margin-bottom: 6px; }
+  .success-sub { font-size: 13px; color: #666; line-height: 1.6; }
+
+  .footer {
+    background: #fafafa;
+    border-top: 1px solid #f0f0f0;
+    padding: 12px 20px;
+    text-align: center;
+    font-size: 10px;
+    color: #ccc;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <div class="brand">RAPEX</div>
+    <div class="title">Secure Payment</div>
+    <div class="subtitle" id="store-header">Processing...</div>
+  </div>
+
+  <div class="body" id="main-body">
+    <!-- Error message -->
+    <div id="error-box" style="display:none"></div>
+
+    <!-- Loading state -->
+    <div id="loading-state" style="padding: 30px 20px; text-align: center; color: #999;">
+      <div class="spinner" style="display: inline-block; margin-right: 10px;"></div>
+      Generating payment QR code...
+    </div>
+
+    <!-- Payment state -->
+    <div id="payment-state" style="display:none">
+      <div class="receipt">
+        <div class="row">
+          <span class="label">Order ID</span>
+          <span class="value" id="disp-order">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Customer</span>
+          <span class="value" id="disp-name">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Email</span>
+          <span class="value" id="disp-email">—</span>
+        </div>
+        <div class="row">
+          <span class="label">Amount</span>
+          <span class="value amount" id="disp-amount">₱0.00</span>
+        </div>
+      </div>
+
+      <div class="qr-container">
+        <div class="qr-label">SCAN TO PAY VIA GCASH/QRPH</div>
+        <div id="qrcode"></div>
+      </div>
+
+      <div class="instructions">
+        <strong>How to pay:</strong><br>
+        1. Open GCash or your banking app<br>
+        2. Tap "Scan QR Code"<br>
+        3. Point camera at QR<br>
+        4. Amount is pre-filled<br>
+        5. Complete payment
+      </div>
+
+      <button class="btn btn-confirm" onclick="confirmPayment()">
+        ✅ I've Paid - Confirm
+      </button>
+      <button class="btn btn-back" onclick="goBack()">
+        ← Back to App
+      </button>
+    </div>
+
+    <!-- Success state -->
+    <div id="success-state" style="display:none" class="success-screen">
+      <div class="success-icon">🎉</div>
+      <div class="success-title">Payment Submitted!</div>
+      <div class="success-sub">
+        Your payment has been recorded. The merchant will verify and you'll receive confirmation in the app shortly.
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Powered by RAPEX × PayMongo</div>
+</div>
+
+<script>
+  // ════════════════════════════════════════════════════════════════════════
+  // PAYMONGO CONFIG
+  // ════════════════════════════════════════════════════════════════════════
+  const PAYMONGO_API_KEY = "sk_test_ZMA4WgaJBgcJvDq5LUWPQ3o7";
+  const PAYMONGO_API_URL = "https://api.paymongo.com/v1";
+  
+  // Your Apps Script webhook URL (from previous step)
+  const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwilH29BQ4e_xeuzDHpHq7V-o5GAq2mAMg6XGpMvbm_9jMP5KvTXXN9X3iBww9uxUlY/exec";
+  
+  // ════════════════════════════════════════════════════════════════════════
+
+  const params = new URLSearchParams(window.location.search);
+  
+  // Required params
+  const token = params.get("token") || "";
+  const order = params.get("order") || "";
+  const amount = params.get("amount") || "";
+  const name = params.get("name") || "";
+  const email = params.get("email") || "";
+  const user_id = params.get("user_id") || "";
+  const acc_number = params.get("acc_number") || "";
+  const ref_number = params.get("ref_number") || "";
+  const store = params.get("store") || "Store";
+
+  let sourceId = null;
+
+  // Validate on load
+  if (!token || !order || !amount || !name || !email) {
+    showError("⚠️ Invalid payment link. This link cannot be accessed directly. Please use the link from the app.");
+  } else {
+    initPayment();
+  }
+
+  function initPayment() {
+    document.getElementById("store-header").textContent = store;
+    document.getElementById("disp-order").textContent = order;
+    document.getElementById("disp-name").textContent = name;
+    document.getElementById("disp-email").textContent = email;
+    document.getElementById("disp-amount").textContent = "₱" + parseFloat(amount).toFixed(2);
+
+    // Create PayMongo QR Source
+    createPayMongoQR();
+  }
+
+  function createPayMongoQR() {
+    // Create PayMongo QR Source (returns a QR code image)
+    const sourceData = {
+      data: {
+        type: "source",
+        attributes: {
+          type: "qr_code",
+          amount: Math.round(parseFloat(amount) * 100), // Convert to cents
+          currency: "PHP",
+          description: `Order ${order} - ${name}`,
+          metadata: {
+            order_id: order,
+            customer_name: name,
+            customer_email: email,
+            user_id: user_id,
+            account_number: acc_number,
+            reference_number: ref_number,
+            store_name: store
+          }
+        }
+      }
+    };
+
+    // Call PayMongo API
+    fetch(`${PAYMONGO_API_URL}/sources`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Basic ${btoa(PAYMONGO_API_KEY + ":")}`
+      },
+      body: JSON.stringify(sourceData)
+    })
+    .then(res => res.json())
+    .then(data => {
+      if (data.data) {
+        sourceId = data.data.id;
+        const qrUrl = data.data.attributes.source_url; // PayMongo returns QR image URL
+        
+        // Display the QR code image
+        if (qrUrl) {
+          document.getElementById("qrcode").innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width:200px; height:200px; border-radius:8px;">`;
+        } else {
+          showError("Could not generate QR code. Please try again.");
+        }
+
+        // Show payment screen
+        document.getElementById("loading-state").style.display = "none";
+        document.getElementById("payment-state").style.display = "block";
+      } else {
+        showError("Payment system error: " + (data.errors?.[0]?.detail || "Unknown error"));
+      }
+    })
+    .catch(err => {
+      showError("Connection error: " + err.message);
+    });
+  }
+
+  function confirmPayment() {
+    // Send confirmation to Apps Script webhook
+    const payload = {
+      order_id: order,
+      amount: parseFloat(amount),
+      customer_name: name,
+      email: email,
+      user_id: user_id,
+      acc_number: acc_number,
+      ref_number: ref_number,
+      source_id: sourceId,
+      status: "PAYMENT_CONFIRMED",
+      timestamp: new Date().toISOString()
+    };
+
+    fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      mode: "no-cors"
+    })
+    .then(() => {
+      document.getElementById("payment-state").style.display = "none";
+      document.getElementById("success-state").style.display = "block";
+    })
+    .catch(err => {
+      alert("Error: " + err.message);
+    });
+  }
+
+  function goBack() {
+    window.history.back();
+  }
+
+  function showError(msg) {
+    document.getElementById("loading-state").style.display = "none";
+    document.getElementById("payment-state").style.display = "none";
+    const errorBox = document.getElementById("error-box");
+    errorBox.innerHTML = `<div class="error-box"><div class="icon">❌</div><strong>Error:</strong> ${msg}</div>`;
+    errorBox.style.display = "block";
+  }
+</script>
+
+</body>
+</html>
