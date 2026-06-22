@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RAPEX Marketplace Ph - Secure Payment</title>
+<title>RAPEX - QRPH Payment</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -89,6 +89,23 @@
   }
   #qrcode canvas, #qrcode img { display: block; border-radius: 4px; }
 
+  .loading {
+    text-align: center;
+    padding: 20px;
+    color: #999;
+  }
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #ddd;
+    border-top-color: #0070BA;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   .instructions {
     background: #f0f7ff;
     border: 1px solid #dce8ff;
@@ -118,41 +135,23 @@
   }
   .btn-confirm:hover { background: #008a44; }
   .btn-confirm:active { transform: scale(0.97); }
+
   .btn-back {
     background: #f0f0f0;
     color: #333;
   }
   .btn-back:hover { background: #e0e0e0; }
 
-  .error-box {
+  .error {
     background: #fee;
     border: 1px solid #fcc;
     color: #c33;
-    padding: 16px;
+    padding: 14px;
     border-radius: 10px;
     font-size: 13px;
     line-height: 1.6;
     margin-bottom: 16px;
   }
-  .error-box .icon { font-size: 24px; margin-bottom: 8px; }
-  .error-box strong { color: #a00; }
-
-  .loading {
-    text-align: center;
-    padding: 40px 20px;
-    color: #999;
-  }
-  .spinner {
-    display: inline-block;
-    width: 20px;
-    height: 20px;
-    border: 3px solid #ddd;
-    border-top-color: #0070BA;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    margin-right: 10px;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
 
   .success-screen {
     display: none;
@@ -179,22 +178,21 @@
 <div class="card">
   <div class="header">
     <div class="brand">RAPEX</div>
-    <div class="title">Marketplace Ph</div>
-    <div class="subtitle">Gawang Lokal, Para sa Masa</div>
-    <div class="subtitle" id="store-header" style="margin-top:8px; font-size:11px; opacity:0.7;">Processing...</div>
+    <div class="title">Payment with QRPH</div>
+    <div class="subtitle" id="store-header">Loading...</div>
   </div>
 
   <div class="body" id="main-body">
     <!-- Error message -->
     <div id="error-box" style="display:none"></div>
 
-    <!-- Loading state -->
+    <!-- Loading -->
     <div id="loading-state" style="padding: 30px 20px; text-align: center; color: #999;">
-      <div class="spinner" style="display: inline-block; margin-right: 10px;"></div>
-      Generating payment QR code...
+      <div class="spinner" style="display: inline-block; margin-right: 8px;"></div>
+      Generating QRPH payment link...
     </div>
 
-    <!-- Payment state -->
+    <!-- Payment ready -->
     <div id="payment-state" style="display:none">
       <div class="receipt">
         <div class="row">
@@ -206,26 +204,22 @@
           <span class="value" id="disp-name">—</span>
         </div>
         <div class="row">
-          <span class="label">Email</span>
-          <span class="value" id="disp-email">—</span>
-        </div>
-        <div class="row">
           <span class="label">Amount</span>
           <span class="value amount" id="disp-amount">₱0.00</span>
         </div>
       </div>
 
       <div class="qr-container">
-        <div class="qr-label">SCAN TO PAY VIA GCASH/QRPH</div>
+        <div class="qr-label">SCAN TO PAY VIA QRPH</div>
         <div id="qrcode"></div>
       </div>
 
       <div class="instructions">
         <strong>How to pay:</strong><br>
-        1. Open GCash or your banking app<br>
+        1. Open any banking app or GCash<br>
         2. Tap "Scan QR Code"<br>
         3. Point camera at QR<br>
-        4. Amount is pre-filled<br>
+        4. Amount (₱<span id="qr-amount">0</span>) is pre-filled<br>
         5. Complete payment
       </div>
 
@@ -237,49 +231,43 @@
       </button>
     </div>
 
-    <!-- Success state -->
+    <!-- Success -->
     <div id="success-state" style="display:none" class="success-screen">
       <div class="success-icon">🎉</div>
-      <div class="success-title">Payment Submitted!</div>
+      <div class="success-title">Payment Confirmed!</div>
       <div class="success-sub">
-        Your payment has been recorded. The merchant will verify and you'll receive confirmation in the app shortly.
+        Your payment has been recorded. The merchant will verify and you'll receive confirmation in the app.
       </div>
     </div>
   </div>
 
-  <div class="footer">RAPEX Marketplace Ph × PayMongo - Gawang Lokal, Para sa Masa</div>
+  <div class="footer">Powered by RAPEX × QRPH</div>
 </div>
 
 <script>
-  // ════════════════════════════════════════════════════════════════════════
-  // PAYMONGO CONFIG
-  // ════════════════════════════════════════════════════════════════════════
-  const PAYMONGO_API_KEY = "sk_test_ZMA4WgaJBgcJvDq5LUWPQ3o7";
-  const PAYMONGO_API_URL = "https://api.paymongo.com/v1";
+  // ════════════════════════════════════════════════════════════
+  // QRPH CONFIG
+  // ════════════════════════════════════════════════════════════
+  const QRPH_PUBLIC_KEY = "pk_test_cXvtZE7XUdz8xheF7dLPnEZo";
+  const QRPH_SECRET_KEY = "sk_test_ZMA4WgaJBgcJvDq5LUWPQ3o7";
+  const QRPH_API_URL = "https://api.qrph.com/v1";
   
-  // Your Apps Script webhook URL (from previous step)
-  const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbwilH29BQ4e_xeuzDHpHq7V-o5GAq2mAMg6XGpMvbm_9jMP5KvTXXN9X3iBww9uxUlY/exec";
+  // This is your webhook URL (we'll set it up next)
+  const WEBHOOK_URL = ""; // We'll paste the Apps Script URL here later
   
-  // ════════════════════════════════════════════════════════════════════════
+  // ════════════════════════════════════════════════════════════
 
   const params = new URLSearchParams(window.location.search);
-  
-  // Required params
-  const token = params.get("token") || "";
   const order = params.get("order") || "";
   const amount = params.get("amount") || "";
   const name = params.get("name") || "";
-  const email = params.get("email") || "";
-  const user_id = params.get("user_id") || "";
-  const acc_number = params.get("acc_number") || "";
-  const ref_number = params.get("ref_number") || "";
   const store = params.get("store") || "Store";
 
-  let sourceId = null;
+  let paymentId = null;
 
-  // Validate on load
-  if (!token || !order || !amount || !name || !email) {
-    showError("⚠️ Invalid payment link. This link cannot be accessed directly. Please use the link from the app.");
+  // Initialize
+  if (!order || !amount || !name) {
+    showError("Missing order details. Go back to the app and try again.");
   } else {
     initPayment();
   }
@@ -288,82 +276,76 @@
     document.getElementById("store-header").textContent = store;
     document.getElementById("disp-order").textContent = order;
     document.getElementById("disp-name").textContent = name;
-    document.getElementById("disp-email").textContent = email;
     document.getElementById("disp-amount").textContent = "₱" + parseFloat(amount).toFixed(2);
+    document.getElementById("qr-amount").textContent = parseFloat(amount).toFixed(2);
 
-    // Create PayMongo QR Source
-    createPayMongoQR();
+    // Create QRPH payment
+    createQRPHPayment();
   }
 
-  function createPayMongoQR() {
-    // Create PayMongo QR Source (returns a QR code image)
-    const sourceData = {
-      data: {
-        type: "source",
-        attributes: {
-          type: "qr_code",
-          amount: Math.round(parseFloat(amount) * 100), // Convert to cents
-          currency: "PHP",
-          description: `Order ${order} - ${name}`,
-          metadata: {
-            order_id: order,
-            customer_name: name,
-            customer_email: email,
-            user_id: user_id,
-            account_number: acc_number,
-            reference_number: ref_number,
-            store_name: store
-          }
-        }
+  function createQRPHPayment() {
+    // QRPH API call to create a payment link
+    const paymentData = {
+      amount: Math.round(parseFloat(amount) * 100), // Convert to cents
+      description: `Order ${order} - ${name}`,
+      reference: order,
+      metadata: {
+        order_id: order,
+        customer_name: name,
+        store: store
       }
     };
 
-    // Call PayMongo API
-    fetch(`${PAYMONGO_API_URL}/sources`, {
+    // Call QRPH API with auth
+    fetch(`${QRPH_API_URL}/payments`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Basic ${btoa(PAYMONGO_API_KEY + ":")}`
+        "Authorization": `Bearer ${QRPH_SECRET_KEY}`
       },
-      body: JSON.stringify(sourceData)
+      body: JSON.stringify(paymentData)
     })
     .then(res => res.json())
     .then(data => {
-      if (data.data) {
-        sourceId = data.data.id;
-        const qrUrl = data.data.attributes.source_url; // PayMongo returns QR image URL
+      if (data.success) {
+        paymentId = data.payment.id;
+        const qrUrl = data.payment.qr_code_url; // QRPH returns QR code URL
         
-        // Display the QR code image
-        if (qrUrl) {
-          document.getElementById("qrcode").innerHTML = `<img src="${qrUrl}" alt="QR Code" style="width:200px; height:200px; border-radius:8px;">`;
-        } else {
-          showError("Could not generate QR code. Please try again.");
-        }
+        // Display QR code
+        new QRCode(document.getElementById("qrcode"), {
+          text: data.payment.payment_url || qrUrl,
+          width: 200,
+          height: 200,
+          colorDark: "#0070BA",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
 
         // Show payment screen
         document.getElementById("loading-state").style.display = "none";
         document.getElementById("payment-state").style.display = "block";
       } else {
-        showError("Payment system error: " + (data.errors?.[0]?.detail || "Unknown error"));
+        showError("Failed to create payment. " + (data.message || "Try again."));
       }
     })
     .catch(err => {
-      showError("Connection error: " + err.message);
+      showError("Error: " + err.message);
     });
   }
 
   function confirmPayment() {
-    // Send confirmation to Apps Script webhook
+    // Send confirmation to your Apps Script webhook
+    if (!WEBHOOK_URL) {
+      alert("Webhook not configured yet. Contact support.");
+      return;
+    }
+
     const payload = {
       order_id: order,
       amount: parseFloat(amount),
       customer_name: name,
-      email: email,
-      user_id: user_id,
-      acc_number: acc_number,
-      ref_number: ref_number,
-      source_id: sourceId,
-      status: "PAYMENT_CONFIRMED",
+      payment_id: paymentId,
+      status: "PAID",
       timestamp: new Date().toISOString()
     };
 
@@ -378,7 +360,7 @@
       document.getElementById("success-state").style.display = "block";
     })
     .catch(err => {
-      alert("Error: " + err.message);
+      alert("Error confirming payment: " + err.message);
     });
   }
 
@@ -390,7 +372,7 @@
     document.getElementById("loading-state").style.display = "none";
     document.getElementById("payment-state").style.display = "none";
     const errorBox = document.getElementById("error-box");
-    errorBox.innerHTML = `<div class="error-box"><div class="icon">❌</div><strong>Error:</strong> ${msg}</div>`;
+    errorBox.innerHTML = `<div class="error"><strong>Error:</strong> ${msg}</div>`;
     errorBox.style.display = "block";
   }
 </script>
